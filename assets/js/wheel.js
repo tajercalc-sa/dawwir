@@ -62,6 +62,7 @@
   const canvas = document.getElementById("wheel");
   const ctx = canvas.getContext("2d");
   const wrap = document.querySelector(".wheel-wrap");
+  const pointerEl = wrap.querySelector(".wheel-pointer");
   const textarea = document.getElementById("options");
   const countEl = document.getElementById("options-count");
   const noticeEl = document.getElementById("wheel-notice");
@@ -373,6 +374,10 @@
     const duration = motion.duration;
     const startTime = performance.now();
     let lastIndex = indexAt(rotation);
+    // المؤثرات للحماسي بس، وتنطفي كلها مع تقليل الحركة
+    const fx = hypeMode && !reduceMotion;
+    let lastFlap = -Infinity;
+    let lastBuzz = -Infinity;
 
     function frame(now) {
       const t = Math.min(1, (now - startTime) / duration);
@@ -384,12 +389,30 @@
       if (current !== lastIndex) {
         lastIndex = current;
         sound.tick();
+        if (fx) {
+          // نفس حد الصوت (45ms) عشان المؤشر ما يرجف رجفة متواصلة في البداية
+          if (now - lastFlap >= 45) {
+            lastFlap = now;
+            flapPointer();
+          }
+          // الجوال يهتز بس لما التكات تتباعد (العجلة بطّت)، عشان التوتر يكبر قرب النهاية
+          if (now - lastBuzz >= 120) {
+            buzz(12);
+          }
+          lastBuzz = now;
+        }
+      }
+      if (fx && motion.crawlStart !== null && t >= motion.crawlStart && t < 1) {
+        // الارتجافة تخف تدريجياً لين توقف العجلة
+        shakeWheel(now, 1 - 0.6 * ((t - motion.crawlStart) / (1 - motion.crawlStart)));
       }
 
       if (t < 1) {
         requestAnimationFrame(frame);
       } else {
         rotation = mod(rotation, TWO_PI); // نرجّع الزاوية لرقم صغير
+        wrap.style.transform = "";
+        if (fx) buzz([40, 60, 120]);
         setBusy(false);
         sound.win();
         showResult(indexAt(rotation));
@@ -398,16 +421,50 @@
     requestAnimationFrame(frame);
   }
 
+  /* مؤثرات الوضع الحماسي: شكلية بس، ما تلمس الزاوية ولا اختيار الفائز */
+
+  // المؤشر ينحني مع كل تكة كأنه لسان يضرب في الأوتاد. العجلة تلف مع عقارب الساعة،
+  // فطرف المؤشر ينسحب لليمين (دوران عكس عقارب الساعة حول نقطته العلوية)
+  function flapPointer() {
+    if (!pointerEl || typeof pointerEl.animate !== "function") return;
+    pointerEl.animate(
+      [
+        { transform: "translateX(-50%) rotate(0deg)" },
+        { transform: "translateX(-50%) rotate(-22deg)", offset: 0.3 },
+        { transform: "translateX(-50%) rotate(0deg)" },
+      ],
+      { duration: 160, easing: "ease-out" }
+    );
+  }
+
+  // اهتزاز الجوال: يشتغل في أغلب جوالات أندرويد، والآيفون يتجاهله بدون أخطاء.
+  // كتم الصوت يوقف الاهتزاز بعد، في الوضعين
+  function buzz(pattern) {
+    if (sound.muted || typeof navigator.vibrate !== "function") return;
+    try {
+      navigator.vibrate(pattern);
+    } catch (e) {
+      // نتجاهل: الاهتزاز إضافة مو أساس
+    }
+  }
+
+  // ارتجافة خفيفة للعجلة والمؤشر مع بعض وقت الزحف. الاثنين يتحركون سوا،
+  // فالقطعة اللي تحت المؤشر ما تتغير
+  function shakeWheel(now, strength) {
+    const a = 1.6 * strength;
+    wrap.style.transform = `translate(${(a * Math.sin(now / 23)).toFixed(2)}px, ${(a * 0.6 * Math.sin(now / 31)).toFixed(2)}px)`;
+  }
+
   // شكل الحركة حسب الوضع. كل دالة curve ترجّع الزاوية المقطوعة عند t من 0 إلى 1
   // وتوصل total بالضبط عند t = 1
   function spinMotion(angle) {
     // تقليل الحركة: دوران هادي وقصير في الوضعين
     if (reduceMotion) {
-      return { turns: 1, duration: 1500, curve: (total) => (t) => total * (1 - Math.pow(1 - t, 3)) };
+      return { turns: 1, duration: 1500, crawlStart: null, curve: (total) => (t) => total * (1 - Math.pow(1 - t, 3)) };
     }
     // عادي: نفس السلوك القديم (5 إلى 7 لفات، 4.5 إلى 5.5 ثانية، easeOutQuart)
     if (!hypeMode) {
-      return { turns: randomInt(5, 7), duration: 4500 + randomInt(0, 1000), curve: (total) => (t) => total * (1 - Math.pow(1 - t, 4)) };
+      return { turns: randomInt(5, 7), duration: 4500 + randomInt(0, 1000), crawlStart: null, curve: (total) => (t) => total * (1 - Math.pow(1 - t, 4)) };
     }
     // حماسي: 9 إلى 11 لفة في 8 إلى 10 ثواني، على مرحلتين:
     // 1) تبطئة طويلة تقطع أغلب المسافة في أول 70% من الوقت
@@ -419,6 +476,7 @@
     return {
       turns: randomInt(9, 11),
       duration: 8000 + randomInt(0, 2000),
+      crawlStart: T1,
       curve: (total) => {
         const A2 = crawl;
         const A1 = total - A2;
