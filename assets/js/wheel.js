@@ -20,6 +20,7 @@
   const STORAGE_KEY = toolEl.dataset.storageKey || "dawwir:wheel:list";
   const SHARE_TITLE = toolEl.dataset.shareTitle || "عجلة دوّر";
   const MUTE_KEY = "dawwir:muted";
+  const MODE_KEY = "dawwir:wheel:mode"; // "hype" للوضع الحماسي، أي شي ثاني = عادي
   const TWO_PI = Math.PI * 2;
 
   // ألوان القطع: متناسقة مع اللون الأساسي والثانوي للموقع
@@ -66,6 +67,8 @@
   const noticeEl = document.getElementById("wheel-notice");
   const spinBtn = document.getElementById("spin-btn");
   const muteBtn = document.getElementById("mute-btn");
+  const modeBtn = document.getElementById("mode-btn");
+  const modeLabel = modeBtn.querySelector(".mode-label");
   const shareBtn = document.getElementById("share-btn");
   const clearBtn = document.getElementById("clear-btn");
   const presetBtns = document.querySelectorAll("[data-preset]");
@@ -81,6 +84,7 @@
   let lastWinner = -1;     // رقم الفائز الأخير في مصفوفة items
   let size = 0;            // عرض العجلة بالـ CSS pixels
   let dpr = 1;             // كثافة بكسلات الشاشة (لشاشات الجوال الحادة)
+  let hypeMode = false;     // الوضع الحماسي: يغيّر شكل الدوران بس، مو طريقة اختيار الفائز
   let wheelImage = null;   // صورة العجلة مرسومة مسبقاً، ندوّرها بدل ما نعيد رسم كل القطع كل frame
 
   // باقي القسمة الموجب (لأن % في JavaScript ممكن يرجّع سالب)
@@ -186,6 +190,12 @@
       [523.25, 659.25, 783.99].forEach((f, i) => this.tone(f, 0.35, "sine", i * 0.11, 0.18));
     },
   };
+
+  // مفتاح وضع الدوران: role="switch" وحالته في aria-checked، والأيقونة تتبدل من CSS حسب الحالة
+  function updateModeButton() {
+    modeBtn.setAttribute("aria-checked", String(hypeMode));
+    modeLabel.textContent = hypeMode ? "حماسي" : "عادي";
+  }
 
   function updateMuteButton() {
     muteBtn.textContent = sound.muted ? "🔇" : "🔊";
@@ -354,17 +364,20 @@
     // 3) نحسب كم لازم ندوّر عشان هذي النقطة توقف تحت المؤشر، ونضيف 5 إلى 7 لفات كاملة
     const target = mod(-(winner * angle + offset), TWO_PI);
     const delta = mod(target - mod(rotation, TWO_PI), TWO_PI);
-    const total = randomInt(5, 7) * TWO_PI + delta;
+    // 4) الوضع يغيّر شكل الحركة بس (عدد اللفات والمدة والتبطئة)، والنهاية دايماً نفس النقطة
+    const motion = spinMotion(angle);
+    const total = motion.turns * TWO_PI + delta;
+    const covered = motion.curve(total);
 
     const startRotation = rotation;
-    const duration = reduceMotion ? 1200 : 4500 + randomInt(0, 1000);
+    const duration = motion.duration;
     const startTime = performance.now();
     let lastIndex = indexAt(rotation);
 
     function frame(now) {
       const t = Math.min(1, (now - startTime) / duration);
-      const eased = 1 - Math.pow(1 - t, 4); // تبطئة تدريجية (easeOutQuart)
-      rotation = startRotation + total * eased;
+      // عند t = 1 تصير الزاوية startRotation + total بالضبط، فالقطعة تحت المؤشر هي الفائز
+      rotation = t < 1 ? startRotation + covered(t) : startRotation + total;
       draw();
 
       const current = indexAt(rotation);
@@ -385,9 +398,48 @@
     requestAnimationFrame(frame);
   }
 
+  // شكل الحركة حسب الوضع. كل دالة curve ترجّع الزاوية المقطوعة عند t من 0 إلى 1
+  // وتوصل total بالضبط عند t = 1
+  function spinMotion(angle) {
+    // تقليل الحركة: دوران هادي وقصير في الوضعين
+    if (reduceMotion) {
+      return { turns: 1, duration: 1500, curve: (total) => (t) => total * (1 - Math.pow(1 - t, 3)) };
+    }
+    // عادي: نفس السلوك القديم (5 إلى 7 لفات، 4.5 إلى 5.5 ثانية، easeOutQuart)
+    if (!hypeMode) {
+      return { turns: randomInt(5, 7), duration: 4500 + randomInt(0, 1000), curve: (total) => (t) => total * (1 - Math.pow(1 - t, 4)) };
+    }
+    // حماسي: 9 إلى 11 لفة في 8 إلى 10 ثواني، على مرحلتين:
+    // 1) تبطئة طويلة تقطع أغلب المسافة في أول 70% من الوقت
+    // 2) زحف بطيء آخر 30%: يقطع قطعة ونص تقريباً (بين 0.4 و1.4 راديان)، والتكة تبطى معه
+    // سرعة نهاية المرحلة الأولى = سرعة بداية الثانية، فما فيه نطّة في الحركة
+    const crawl = Math.min(1.4, Math.max(0.4, angle * 1.5));
+    const T1 = 0.7;
+    const T2 = 1 - T1;
+    return {
+      turns: randomInt(9, 11),
+      duration: 8000 + randomInt(0, 2000),
+      curve: (total) => {
+        const A2 = crawl;
+        const A1 = total - A2;
+        // مزيج easeOutQuart مع خط مستقيم بوزن w، عشان السرعة في آخر المرحلة الأولى تطابق بداية الزحف
+        const w = Math.min(1, (3 * A2 * T1) / (T2 * A1));
+        return (t) => {
+          if (t < T1) {
+            const s = t / T1;
+            return A1 * ((1 - w) * (1 - Math.pow(1 - s, 4)) + w * s);
+          }
+          const s = (t - T1) / T2;
+          return A1 + A2 * (1 - Math.pow(1 - s, 3));
+        };
+      },
+    };
+  }
+
   // يقفل التعديل أثناء الدوران عشان القائمة ما تتغير والعجلة تلف
   function setBusy(busy) {
     spinning = busy;
+    modeBtn.disabled = busy;
     textarea.readOnly = busy;
     clearBtn.disabled = busy;
     presetBtns.forEach((b) => (b.disabled = busy));
@@ -483,6 +535,20 @@
 
   spinBtn.addEventListener("click", spin);
   canvas.addEventListener("click", spin);
+
+  modeBtn.addEventListener("click", () => {
+    if (spinning) return;
+    hypeMode = !hypeMode;
+    storageSet(MODE_KEY, hypeMode ? "hype" : "normal");
+    updateModeButton();
+    // حركة خفيفة للأيقونة لما يتفعّل الحماسي (CSS يلغيها مع تقليل الحركة)
+    modeBtn.classList.remove("pop");
+    if (hypeMode) {
+      void modeBtn.offsetWidth; // نعيد تشغيل الأنيميشن لو انضغط بسرعة
+      modeBtn.classList.add("pop");
+    }
+  });
+  modeBtn.addEventListener("animationend", () => modeBtn.classList.remove("pop"));
 
   muteBtn.addEventListener("click", () => {
     sound.muted = !sound.muted;
@@ -589,6 +655,8 @@
     textarea.value = DEFAULT_LIST.join("\n");
   }
 
+  hypeMode = storageGet(MODE_KEY) === "hype";
+  updateModeButton();
   updateMuteButton();
   updateFromText();
   resize();
