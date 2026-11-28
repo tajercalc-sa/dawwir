@@ -84,6 +84,8 @@
   let lastWinner = -1;     // رقم الفائز الأخير في مصفوفة items
   let size = 0;            // عرض العجلة بالـ CSS pixels
   let dpr = 1;             // كثافة بكسلات الشاشة (لشاشات الجوال الحادة)
+  let listNotice = "";     // رسالة القائمة الحالية (مثلاً: أضف خيار ثاني)
+  let modeNoticeTimer = 0;
   let hypeMode = false;     // الوضع الحماسي: يغيّر شكل الدوران بس، مو طريقة اختيار الفائز
   let wheelImage = null;   // صورة العجلة مرسومة مسبقاً، ندوّرها بدل ما نعيد رسم كل القطع كل frame
 
@@ -191,7 +193,22 @@
     },
   };
 
-  // مفتاح «تشويق»: role="switch" وحالته في aria-checked، والمقبض يتحرك من CSS حسب الحالة
+  function renderNotice(message) {
+    noticeEl.textContent = message;
+    noticeEl.hidden = !message;
+  }
+
+  // رسالة قصيرة لثانيتين لما يتغيّر المفتاح، وبعدها ترجع رسالة القائمة لو فيه وحدة
+  function flashModeNotice() {
+    renderNotice(hypeMode ? "⚡ اللفّة الطويلة شغّالة" : "رجعت اللفّة العادية");
+    clearTimeout(modeNoticeTimer);
+    modeNoticeTimer = setTimeout(() => {
+      modeNoticeTimer = 0;
+      renderNotice(listNotice);
+    }, 2000);
+  }
+
+  // مفتاح «لفّة طويلة»: role="switch" وحالته في aria-checked، والبرق والمقبض يتغيرون من CSS حسب الحالة
   function updateModeButton() {
     modeBtn.setAttribute("aria-checked", String(hypeMode));
   }
@@ -565,8 +582,8 @@
     } else if (items.length === 1) {
       message = "أضف خيار ثاني على الأقل عشان تقدر تدوّر.";
     }
-    noticeEl.textContent = message;
-    noticeEl.hidden = !message;
+    listNotice = message;
+    if (!modeNoticeTimer) renderNotice(listNotice);
 
     canvas.setAttribute("aria-label", `عجلة فيها ${items.length} خيار`);
     updateSpinButton();
@@ -597,6 +614,7 @@
     hypeMode = !hypeMode;
     storageSet(MODE_KEY, hypeMode ? "hype" : "normal");
     updateModeButton();
+    flashModeNotice();
   });
 
   muteBtn.addEventListener("click", () => {

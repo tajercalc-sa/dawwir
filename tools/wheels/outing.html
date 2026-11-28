@@ -130,7 +130,10 @@
     <div class="container">
       <!-- الأداة: أول شي يظهر -->
       <section class="tool" id="tool" aria-labelledby="tool-title" data-storage-key="dawwir:wheel:outing" data-share-title="وين نطلع اليوم؟">
-        <h1 id="tool-title">وين نطلع اليوم؟</h1>
+        <div class="tool-head">
+          <h1 id="tool-title">وين نطلع اليوم؟</h1>
+          <button type="button" class="mode-switch" id="mode-btn" role="switch" aria-checked="false" aria-label="لفّة طويلة" title="لفّة طويلة"><svg class="mode-bolt" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M15.4 2.3C11.9 5.4 8.9 9 6.6 13.1h5.2l-3 8.6c3.6-3.3 6.6-7.1 8.9-11.3h-5.1z"/></svg><span class="mode-track" aria-hidden="true"><span class="mode-knob"></span></span></button>
+        </div>
 
         <div class="wheel-wrap">
           <div class="wheel-pointer" aria-hidden="true"></div>
@@ -139,7 +142,6 @@
 
         <div class="wheel-controls">
           <button type="button" class="btn btn-spin" id="spin-btn">دوّر</button>
-          <button type="button" class="mode-switch" id="mode-btn" role="switch" aria-checked="false"><span class="mode-label">تشويق</span><span class="mode-track" aria-hidden="true"><span class="mode-knob"></span></span></button>
           <button type="button" class="btn btn-outline btn-icon" id="mute-btn" aria-pressed="false" aria-label="كتم الصوت">🔊</button>
         </div>
 

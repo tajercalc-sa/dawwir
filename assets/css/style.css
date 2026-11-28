@@ -490,18 +490,31 @@ textarea {
   font-size: 1.4rem;
 }
 
-/* مفتاح «تشويق»: كلمة ثابتة ومسار فيه مقبض ينزلق، مثل مفاتيح إعدادات الجوال.
-   مطفي = مسار بلون الحدود، شغّال = مسار كهرماني والمقبض على اليسار (جهة التفعيل في RTL) */
+/* رأس بطاقة العجلة: العنوان يمين، ومفتاح «لفّة طويلة» يسار على نفس السطر.
+   العنوان ياخذ المساحة الباقية وينكسر لسطرين لو طال، والمفتاح ما ينضغط أبداً */
+.tool-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+}
+.tool-head h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+/* مفتاح «لفّة طويلة»: برق ومسار فيه مقبض ينزلق، مثل مفاتيح إعدادات الجوال.
+   مطفي = برق باهت ومسار بلون الحدود، شغّال = برق ومسار كهرماني والمقبض يسار (جهة التفعيل في RTL) */
 .mode-switch {
-  flex: 0 0 auto;
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 56px;
+  gap: 0.375rem;
+  min-height: var(--tap-size);
   padding: 0 0.25rem;
-  font: inherit;
-  font-weight: 700;
-  color: var(--color-text);
+  color: var(--color-muted);
   background: none;
   border: 0;
   border-radius: var(--radius);
@@ -509,12 +522,18 @@ textarea {
   -webkit-tap-highlight-color: transparent;
 }
 .mode-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.mode-bolt {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  transition: color 200ms ease;
+}
 .mode-track {
   position: relative;
   flex: none;
-  width: 46px;
-  height: 28px;
-  border-radius: 14px;
+  width: 42px;
+  height: 26px;
+  border-radius: 13px;
   background: var(--color-border);
   box-shadow: inset 0 0 0 1px var(--color-border);
   transition: background-color 200ms ease;
@@ -523,26 +542,20 @@ textarea {
   position: absolute;
   top: 3px;
   inset-inline-start: 3px;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   transition: transform 200ms ease;
 }
+.mode-switch[aria-checked="true"] { color: var(--color-secondary); }
 .mode-switch[aria-checked="true"] .mode-track { background: var(--color-secondary); }
-.mode-switch[aria-checked="true"] .mode-knob { transform: translateX(-18px); }
+.mode-switch[aria-checked="true"] .mode-knob { transform: translateX(-16px); }
 @media (prefers-reduced-motion: reduce) {
+  .mode-bolt,
   .mode-track,
   .mode-knob { transition: none; }
-}
-/* الجوالات الضيقة: حشو أصغر لزر «دوّر» عشان «تدوّر…» تلقى مكانها */
-@media (max-width: 399px) {
-  .btn-spin { padding-inline: var(--space-1); }
-  .mode-switch { gap: 0.375rem; padding: 0; }
-  .mode-track { width: 40px; height: 24px; border-radius: 12px; }
-  .mode-knob { width: 18px; height: 18px; }
-  .mode-switch[aria-checked="true"] .mode-knob { transform: translateX(-16px); }
 }
 
 /* رأس مربع النص: العنوان يمين والعداد يسار */
