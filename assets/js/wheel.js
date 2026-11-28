@@ -69,7 +69,6 @@
   const spinBtn = document.getElementById("spin-btn");
   const muteBtn = document.getElementById("mute-btn");
   const modeBtn = document.getElementById("mode-btn");
-  const modeLabel = modeBtn.querySelector(".mode-label");
   const shareBtn = document.getElementById("share-btn");
   const clearBtn = document.getElementById("clear-btn");
   const presetBtns = document.querySelectorAll("[data-preset]");
@@ -192,10 +191,9 @@
     },
   };
 
-  // مفتاح وضع الدوران: role="switch" وحالته في aria-checked، والأيقونة تتبدل من CSS حسب الحالة
+  // مفتاح «تشويق»: role="switch" وحالته في aria-checked، والمقبض يتحرك من CSS حسب الحالة
   function updateModeButton() {
     modeBtn.setAttribute("aria-checked", String(hypeMode));
-    modeLabel.textContent = hypeMode ? "حماسي" : "عادي";
   }
 
   function updateMuteButton() {
@@ -599,14 +597,7 @@
     hypeMode = !hypeMode;
     storageSet(MODE_KEY, hypeMode ? "hype" : "normal");
     updateModeButton();
-    // حركة خفيفة للأيقونة لما يتفعّل الحماسي (CSS يلغيها مع تقليل الحركة)
-    modeBtn.classList.remove("pop");
-    if (hypeMode) {
-      void modeBtn.offsetWidth; // نعيد تشغيل الأنيميشن لو انضغط بسرعة
-      modeBtn.classList.add("pop");
-    }
   });
-  modeBtn.addEventListener("animationend", () => modeBtn.classList.remove("pop"));
 
   muteBtn.addEventListener("click", () => {
     sound.muted = !sound.muted;
